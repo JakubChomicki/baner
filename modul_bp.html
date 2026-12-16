@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test</title>
+
+  <!-- Tailwind CSS do responsywnego układu UI -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- GSAP do płynnej choreografii wejścia -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <!-- Nowoczesna typografia redakcyjna -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-page: #ffffff;
+      --bg-plum: #25132b;
+      --bg-plum-deep: #1b0d20;
+      --text-primary: #f8f5fa;
+      --text-secondary: #c9bfd2;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body, html {
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Zewnętrzny wrapper sekcji z marginesami po obu stronach */
+    #bl-hero-module {
+      position: relative;
+      width: 100%;
+      padding: 16px 28px 24px 28px;
+      background-color: var(--bg-page);
+      user-select: none;
+    }
+
+    /* Śliwkowy kontener z mocnym, wypukłym zaokrągleniem w prawym dolnym rogu */
+    #bl-hero-stage {
+      position: relative;
+      width: 100%;
+      height: clamp(500px, 74vh, 660px);
+      min-height: 480px;
+      overflow: hidden;
+      background: radial-gradient(circle at 68% 45%, #321a3a 0%, var(--bg-plum) 58%, var(--bg-plum-deep) 100%);
+      border-radius: 28px 28px 120px 28px;
+      box-shadow: 0 18px 45px -20px rgba(37, 19, 43, 0.35);
+    }
+
+    /* Canvas WebGL — normalny kursor systemowy */
+    #gl-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+      cursor: default;
+    }
+
+    /* Subtelne, architektoniczne pierścienie studyjne w tle */
+    .optical-rings {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.16;
+    }
+
+    .optical-ring {
+      position: absolute;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: inset 0 0 28px rgba(255, 255, 255, 0.18);
+    }
+
+    /* Redakcyjne nagłówki po lewej i prawej stronie */
+    .editorial-title {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-weight: 500;
+      letter-spacing: -0.045em;
+      line-height: 0.94;
+      color: var(--text-primary);
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      #bl-hero-module {
+        padding: 12px 14px 18px 14px;
+      }
+
+      #bl-hero-stage {
+        height: clamp(460px, 68vh, 580px);
+        border-radius: 20px 20px 84px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- POJEDYNCZY MODUŁ HERO W ŚLIWKOWYM KADRZE -->
+  <section id="bl-hero-module" aria-label="Okulary filtrujące światło niebieskie">
+    <div id="bl-hero-stage">
+
+      <!-- Warstwa WebGL łącząca 5 wariantów soczewek na jednym modelu -->
+      <canvas id="gl-canvas"></canvas>
+
+      <!-- Subtelne pierścienie studyjne w tle -->
+      <div class="optical-rings">
+        <div class="optical-ring w-[280px] h-[280px] sm:w-[400px] sm:h-[400px] lg:w-[480px] lg:h-[480px]"></div>
+        <div class="optical-ring w-[420px] h-[420px] sm:w-[580px] sm:h-[580px] lg:w-[680px] lg:h-[680px]"></div>
+      </div>
+
+      <!-- CENTRALNA WARSTWA REDAKCYJNA -->
+      <div class="relative z-10 h-full flex flex-col justify-center px-6 sm:px-12 py-8 pointer-events-none">
+
+        <!-- Środkowy rząd z dużymi nagłówkami po lewej i prawej stronie okularów -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 items-center gap-6">
+
+          <!-- Lewy blok typograficzny -->
+          <div class="lg:col-span-4 text-center lg:text-left">
+            <h1 id="title-left" class="editorial-title text-5xl sm:text-6xl xl:text-[76px]">
+              TEST
+            </h1>
+            <p id="subtitle-left" class="mt-3 text-xs sm:text-sm text-[#c9bfd2] max-w-xs mx-auto lg:mx-0 leading-relaxed">
+              Test
+            </p>
+          </div>
+
+          <!-- Pusta przestrzeń centralna zarezerwowana dla okularów na Canvasie -->
+          <div class="hidden lg:block lg:col-span-4 h-64"></div>
+
+          <!-- Prawy blok typograficzny -->
+          <div class="lg:col-span-4 text-center lg:text-right">
+            <h2 id="title-right" class="editorial-title text-5xl sm:text-6xl xl:text-[76px]">
+              TEST2
+            </h2>
+            <p id="subtitle-right" class="mt-3 text-xs sm:text-sm text-[#c9bfd2] max-w-xs mx-auto lg:ml-auto lg:mr-0 leading-relaxed">
+              Test 2
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * ============================================================================
+     * KONFIGURACJA 5 WARSTW SOCZEWEK (PNG Z WYCIĘTYM TŁEM)
+     * ============================================================================
+     */
+    const LENS_LAYERS = [
+      { id: 'layer-1', label: 'Warstwa 1', imageUrl: '1.png' },
+      { id: 'layer-2', label: 'Warstwa 2', imageUrl: '2.png' },
+      { id: 'layer-3', label: 'Warstwa 3', imageUrl: '3.png' },
+      { id: 'layer-4', label: 'Warstwa 4', imageUrl: '4.png' },
+      { id: 'layer-5', label: 'Warstwa 5', imageUrl: '5.png' }
+    ];
+
+    function drawPlumBackground(ctx, width, height) {
+      const bgGrad = ctx.createRadialGradient(
+        width * 0.5, height * 0.46, 60,
+        width * 0.5, height * 0.5, width * 0.65
+      );
+      bgGrad.addColorStop(0, '#321a3a');
+      bgGrad.addColorStop(0.58, '#25132b');
+      bgGrad.addColorStop(1, '#1b0d20');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      const shadowGrad = ctx.createRadialGradient(
+        width * 0.5, height * 0.69, 20,
+        width * 0.5, height * 0.69, width * 0.24
+      );
+      shadowGrad.addColorStop(0, 'rgba(8, 3, 12, 0.42)');
+      shadowGrad.addColorStop(0.6, 'rgba(8, 3, 12, 0.14)');
+      shadowGrad.addColorStop(1, 'rgba(8, 3, 12, 0)');
+      ctx.fillStyle = shadowGrad;
+      ctx.beginPath();
+      ctx.ellipse(width * 0.5, height * 0.69, width * 0.24, height * 0.035, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function composeGlassesOntoPlumStage(img, outWidth = 2000, outHeight = 1250) {
+      const canvas = document.createElement('canvas');
+      canvas.width = outWidth;
+      canvas.height = outHeight;
+      const ctx = canvas.getContext('2d');
+
+      drawPlumBackground(ctx, outWidth, outHeight);
+
+      const w = img.naturalWidth || 1000;
+      const h = img.naturalHeight || 625;
+      const targetMaxW = outWidth * 0.85;
+      const targetMaxH = outHeight * 0.85;
+      const scale = Math.min(targetMaxW / w, targetMaxH / h);
+      const drawW = w * scale;
+      const drawH = h * scale;
+      const drawX = (outWidth - drawW) * 0.5;
+      const drawY = (outHeight - drawH) * 0.49;
+
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+      return canvas;
+    }
+
+    /**
+     * ============================================================================
+     * SILNIK WEBGL — WIELOWARSTWOWE SPEKTRUM 5 SOCZEWEK + GŁADKA DYSPERSJA
+     * ============================================================================
+     */
+    const VERTEX_SHADER_SRC = `
+      attribute vec2 a_position;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_position * 0.5 + 0.5;
+        v_uv.y = 1.0 - v_uv.y;
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }
+    `;
+
+    const FRAGMENT_SHADER_SRC = `
+      precision highp float;
+
+      varying vec2 v_uv;
+      uniform sampler2D u_tex0;
+      uniform sampler2D u_tex1;
+      uniform sampler2D u_tex2;
+      uniform sampler2D u_tex3;
+      uniform sampler2D u_tex4;
+      uniform sampler2D u_maskTex;
+
+      uniform vec2 u_resolution;
+      uniform vec2 u_imageRes;
+      uniform float u_time;
+      uniform float u_waveSweep;
+
+      vec2 getCoverUV(vec2 uv, vec2 screenRes, vec2 imgRes) {
+        float screenRatio = screenRes.x / screenRes.y;
+        float imgRatio = imgRes.x / imgRes.y;
+        vec2 scale = vec2(1.0);
+        if (screenRatio > imgRatio) {
+          scale.y = imgRatio / screenRatio;
+        } else {
+          scale.x = screenRatio / imgRatio;
+        }
+        return (uv - 0.5) * scale + 0.5;
+      }
+
+      float sampleSmoothMask(vec2 uv) {
+        vec2 texel = 2.2 / vec2(1024.0, 1024.0);
+        float sum = 0.0;
+        sum += texture2D(u_maskTex, uv + vec2(-texel.x, -texel.y)).r * 1.0;
+        sum += texture2D(u_maskTex, uv + vec2(0.0,      -texel.y)).r * 2.0;
+        sum += texture2D(u_maskTex, uv + vec2(texel.x,  -texel.y)).r * 1.0;
+
+        sum += texture2D(u_maskTex, uv + vec2(-texel.x,  0.0)).r * 2.0;
+        sum += texture2D(u_maskTex, uv).r * 4.0;
+        sum += texture2D(u_maskTex, uv + vec2(texel.x,   0.0)).r * 2.0;
+
+        sum += texture2D(u_maskTex, uv + vec2(-texel.x,  texel.y)).r * 1.0;
+        sum += texture2D(u_maskTex, uv + vec2(0.0,       texel.y)).r * 2.0;
+        sum += texture2D(u_maskTex, uv + vec2(texel.x,   texel.y)).r * 1.0;
+        return sum / 16.0;
+      }
+
+      vec3 smoothPrism(float t) {
+        vec3 a = vec3(0.55, 0.55, 0.55);
+        vec3 b = vec3(0.45, 0.45, 0.45);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.00, 0.33, 0.67);
+        return a + b * cos(6.28318 * (c * t + d));
+      }
+
+      vec3 sample5LensLayers(float t, vec2 uvR, vec2 uvG, vec2 uvB) {
+        float clampedT = clamp(t, 0.0, 4.0);
+
+        vec3 c0 = vec3(texture2D(u_tex0, uvR).r, texture2D(u_tex0, uvG).g, texture2D(u_tex0, uvB).b);
+        vec3 c1 = vec3(texture2D(u_tex1, uvR).r, texture2D(u_tex1, uvG).g, texture2D(u_tex1, uvB).b);
+        vec3 c2 = vec3(texture2D(u_tex2, uvR).r, texture2D(u_tex2, uvG).g, texture2D(u_tex2, uvB).b);
+        vec3 c3 = vec3(texture2D(u_tex3, uvR).r, texture2D(u_tex3, uvG).g, texture2D(u_tex3, uvB).b);
+        vec3 c4 = vec3(texture2D(u_tex4, uvR).r, texture2D(u_tex4, uvG).g, texture2D(u_tex4, uvB).b);
+
+        vec3 col = mix(c0, c1, smoothstep(0.0, 1.0, clampedT));
+        col = mix(col, c2, smoothstep(1.0, 2.0, clampedT));
+        col = mix(col, c3, smoothstep(2.0, 3.0, clampedT));
+        col = mix(col, c4, smoothstep(3.0, 4.0, clampedT));
+        return col;
+      }
+
+      void main() {
+        vec2 uv = getCoverUV(v_uv, u_resolution, u_imageRes);
+
+        float mCenter = sampleSmoothMask(v_uv);
+
+        vec2 d = 3.0 / vec2(1024.0, 1024.0);
+        float mL = sampleSmoothMask(v_uv - vec2(d.x, 0.0));
+        float mR = sampleSmoothMask(v_uv + vec2(d.x, 0.0));
+        float mU = sampleSmoothMask(v_uv - vec2(0.0, d.y));
+        float mD = sampleSmoothMask(v_uv + vec2(0.0, d.y));
+        vec2 grad = vec2(mR - mL, mD - mU);
+
+        float introWave = 0.0;
+        if (u_waveSweep > -0.5) {
+          float dist = (v_uv.x + sin(v_uv.y * 6.0) * 0.03) - u_waveSweep;
+          introWave = exp(-pow(dist * 9.0, 2.0)) * 0.85;
+        }
+
+        float energy = clamp(max(mCenter, introWave), 0.0, 1.0);
+
+        float rim = smoothstep(0.04, 0.28, energy) * (1.0 - smoothstep(0.32, 0.68, energy));
+        rim = pow(rim, 1.35);
+
+        vec2 refractOffset = grad * 0.016;
+        float rgbShift = rim * 0.0045;
+
+        vec2 uvR = uv + refractOffset + vec2(rgbShift, rgbShift * 0.3);
+        vec2 uvG = uv + refractOffset;
+        vec2 uvB = uv + refractOffset - vec2(rgbShift, -rgbShift * 0.3);
+
+        float spatialWave = sin(v_uv.x * 5.2 - u_time * 0.9 + v_uv.y * 2.4) * 0.5 + 0.5;
+        float layerSelector = energy * (2.6 + spatialWave * 1.45);
+
+        vec3 lensResult = sample5LensLayers(layerSelector, uvR, uvG, uvB);
+
+        float prismPhase = v_uv.x * 2.4 + v_uv.y * 1.8 - u_time * 0.55 + energy * 1.2;
+        vec3 prismCol = smoothPrism(prismPhase);
+
+        vec3 finalColor = mix(lensResult, prismCol, rim * 0.36);
+        finalColor += prismCol * (rim * rim) * 0.14;
+
+        gl_FragColor = vec4(finalColor, 1.0);
+      }
+    `;
+
+    /**
+     * ============================================================================
+     * INICJALIZACJA MODUŁU HERO
+     * ============================================================================
+     */
+    (function initHeroModule() {
+      const stage = document.getElementById('bl-hero-stage');
+      const glCanvas = document.getElementById('gl-canvas');
+
+      const gl = glCanvas.getContext('webgl', { antialias: true, alpha: false });
+      if (!gl) return;
+
+      const layerSources = LENS_LAYERS.map(() => {
+        const c = document.createElement('canvas');
+        c.width = 2000;
+        c.height = 1250;
+        drawPlumBackground(c.getContext('2d'), 2000, 1250);
+        return c;
+      });
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          console.error(gl.getShaderInfoLog(shader));
+          gl.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, compileShader(gl.VERTEX_SHADER, VERTEX_SHADER_SRC));
+      gl.attachShader(program, compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SRC));
+      gl.linkProgram(program);
+      gl.useProgram(program);
+
+      const quadBuffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      const posLoc = gl.getAttribLocation(program, 'a_position');
+      gl.enableVertexAttribArray(posLoc);
+      gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+      function createLinearTexture() {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        return tex;
+      }
+
+      const layerTextures = [
+        createLinearTexture(),
+        createLinearTexture(),
+        createLinearTexture(),
+        createLinearTexture(),
+        createLinearTexture()
+      ];
+
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = 1024;
+      maskCanvas.height = 1024;
+      const maskCtx = maskCanvas.getContext('2d');
+      maskCtx.fillStyle = '#000000';
+      maskCtx.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
+      const maskTexture = createLinearTexture();
+
+      let maskTainted = false;
+
+      function safeUploadTexture(tex, source, isMask = false) {
+        if (isMask && maskTainted) return;
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        } catch (err) {
+          if (isMask) {
+            maskTainted = true;
+          }
+        }
+      }
+
+      function uploadAllLayerTextures() {
+        layerTextures.forEach((tex, i) => safeUploadTexture(tex, layerSources[i], false));
+      }
+      uploadAllLayerTextures();
+
+      // Bezpośrednie ładowanie 5 plików PNG z przezroczystością
+      LENS_LAYERS.forEach((layer, idx) => {
+        if (!layer.imageUrl) return;
+        const img = new Image();
+        img.onload = () => {
+          console.log(`[OK] ${layer.imageUrl}: ${img.naturalWidth}x${img.naturalHeight}`);
+          const composed = composeGlassesOntoPlumStage(img, 2000, 1250);
+          try {
+            gl.bindTexture(gl.TEXTURE_2D, layerTextures[idx]);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, composed);
+            layerSources[idx] = composed;
+          } catch (err) {
+            layerSources[idx] = img;
+            safeUploadTexture(layerTextures[idx], img, false);
+          }
+        };
+        img.onerror = (e) => {
+          console.error(`[BŁĄD ŁADOWANIA] ${layer.imageUrl} — sprawdź dokładną nazwę pliku w folderze!`, e);
+        };
+        img.src = layer.imageUrl;
+      });
+
+      const pointer = {
+        targetX: 0.5,
+        targetY: 0.5,
+        x: 0.5,
+        y: 0.5,
+        active: false
+      };
+      const trailPoints = [];
+
+      gl.uniform1i(gl.getUniformLocation(program, 'u_tex0'), 0);
+      gl.uniform1i(gl.getUniformLocation(program, 'u_tex1'), 1);
+      gl.uniform1i(gl.getUniformLocation(program, 'u_tex2'), 2);
+      gl.uniform1i(gl.getUniformLocation(program, 'u_tex3'), 3);
+      gl.uniform1i(gl.getUniformLocation(program, 'u_tex4'), 4);
+      gl.uniform1i(gl.getUniformLocation(program, 'u_maskTex'), 5);
+
+      const uResLoc = gl.getUniformLocation(program, 'u_resolution');
+      const uImgResLoc = gl.getUniformLocation(program, 'u_imageRes');
+      const uTimeLoc = gl.getUniformLocation(program, 'u_time');
+      const uWaveSweepLoc = gl.getUniformLocation(program, 'u_waveSweep');
+
+      const waveState = { sweep: -1.0 };
+
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        glCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        glCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function updatePointer(clientX, clientY) {
+        const rect = stage.getBoundingClientRect();
+        pointer.targetX = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        pointer.targetY = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+        pointer.active = true;
+      }
+
+      glCanvas.addEventListener('mousemove', (e) => updatePointer(e.clientX, e.clientY));
+      glCanvas.addEventListener('mouseleave', () => { pointer.active = false; });
+      glCanvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      glCanvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+
+      function playIntro() {
+        const tl = gsap.timeline();
+
+        gsap.set('#bl-hero-stage', { opacity: 0.75, scale: 0.99, transformOrigin: 'center center' });
+        gsap.set('#title-left', { x: -80, opacity: 0 });
+        gsap.set('#title-right', { x: 80, opacity: 0 });
+        gsap.set(['#hero-badge', '#subtitle-left', '#hero-spec', '#subtitle-right'], { y: 16, opacity: 0 });
+        waveState.sweep = -1.0;
+
+        tl.to('#bl-hero-stage', {
+          opacity: 1,
+          scale: 1,
+          duration: 1.1,
+          ease: 'power3.out'
+        })
+        .to('#title-left', { x: 0, opacity: 1, duration: 0.9, ease: 'power3.out' }, '-=0.65')
+        .to('#title-right', { x: 0, opacity: 1, duration: 0.9, ease: 'power3.out' }, '<')
+        .to(['#hero-badge', '#subtitle-left', '#hero-spec', '#subtitle-right'], {
+          y: 0,
+          opacity: 1,
+          duration: 0.7,
+          stagger: 0.06,
+          ease: 'power3.out'
+        }, '-=0.6')
+        .fromTo(waveState, { sweep: -0.25 }, { sweep: 1.35, duration: 1.35, ease: 'power2.inOut' }, '-=0.2');
+      }
+
+      const startTime = performance.now();
+
+      function render(now) {
+        const elapsed = (now - startTime) * 0.001;
+
+        const ease = 0.14;
+        const dx = pointer.targetX - pointer.x;
+        const dy = pointer.targetY - pointer.y;
+        pointer.x += dx * ease;
+        pointer.y += dy * ease;
+
+        const speed = Math.hypot(dx, dy);
+
+        if (pointer.active && speed > 0.0005) {
+          trailPoints.push({
+            x: pointer.x,
+            y: pointer.y,
+            radius: Math.min(95, 58 + speed * 820),
+            alpha: 0.85
+          });
+        }
+
+        maskCtx.globalCompositeOperation = 'source-over';
+        maskCtx.fillStyle = 'rgba(0, 0, 0, 0.055)';
+        maskCtx.fillRect(0, 0, maskCanvas.width, maskCanvas.height);
+
+        maskCtx.globalCompositeOperation = 'lighter';
+        for (let i = trailPoints.length - 1; i >= 0; i--) {
+          const p = trailPoints[i];
+          const px = p.x * maskCanvas.width;
+          const py = p.y * maskCanvas.height;
+
+          const grad = maskCtx.createRadialGradient(px, py, p.radius * 0.05, px, py, p.radius);
+          grad.addColorStop(0, `rgba(255, 255, 255, ${p.alpha * 0.55})`);
+          grad.addColorStop(0.5, `rgba(255, 255, 255, ${p.alpha * 0.22})`);
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+          maskCtx.fillStyle = grad;
+          maskCtx.beginPath();
+          maskCtx.arc(px, py, p.radius, 0, Math.PI * 2);
+          maskCtx.fill();
+
+          p.alpha *= 0.915;
+          p.radius *= 1.005;
+          if (p.alpha < 0.015) {
+            trailPoints.splice(i, 1);
+          }
+        }
+
+        safeUploadTexture(maskTexture, maskCanvas, true);
+
+        const firstSrc = layerSources[0];
+        const imgW = firstSrc.naturalWidth || firstSrc.width || 2000;
+        const imgH = firstSrc.naturalHeight || firstSrc.height || 1250;
+
+        for (let i = 0; i < 5; i++) {
+          gl.activeTexture(gl.TEXTURE0 + i);
+          gl.bindTexture(gl.TEXTURE_2D, layerTextures[i]);
+        }
+        gl.activeTexture(gl.TEXTURE5);
+        gl.bindTexture(gl.TEXTURE_2D, maskTexture);
+
+        gl.uniform2f(uResLoc, glCanvas.width, glCanvas.height);
+        gl.uniform2f(uImgResLoc, imgW, imgH);
+        gl.uniform1f(uTimeLoc, elapsed);
+        gl.uniform1f(uWaveSweepLoc, waveState.sweep);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        requestAnimationFrame(render);
+      }
+
+      playIntro();
+      requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>
