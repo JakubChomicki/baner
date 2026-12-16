@@ -227,7 +227,7 @@
 
     /**
      * ============================================================================
-     * SILNIK WEBGL — PŁYNNA ZMIANA 5 ZDJĘĆ CO 1 SEKUNDĘ POD KURSOREM
+     * SILNIK WEBGL — PŁYNNA ZMIANA 5 ZDJĘĆ CO 1 SEKUNDĘ + PRYZMAT WOKÓŁ ŚLADU
      * ============================================================================
      */
     const VERTEX_SHADER_SRC = `
@@ -255,7 +255,7 @@
       uniform vec2 u_imageRes;
       uniform float u_time;
       uniform float u_waveSweep;
-      uniform float u_layerProgress; // 0.0 .. 4.0 (zmienia się co 1 sekundę)
+      uniform float u_layerProgress; // 0.0 .. 4.0 (płynny przeskok co 1 sekundę)
 
       vec2 getCoverUV(vec2 uv, vec2 screenRes, vec2 imgRes) {
         float screenRatio = screenRes.x / screenRes.y;
@@ -286,19 +286,27 @@
         return sum / 16.0;
       }
 
-      vec3 sampleByProgress(float p, vec2 uv) {
-        float clampedP = clamp(p, 0.0, 4.0);
-        vec3 c0 = texture2D(u_tex0, uv).rgb;
-        vec3 c1 = texture2D(u_tex1, uv).rgb;
-        vec3 c2 = texture2D(u_tex2, uv).rgb;
-        vec3 c3 = texture2D(u_tex3, uv).rgb;
-        vec3 c4 = texture2D(u_tex4, uv).rgb;
+      vec3 smoothPrism(float t) {
+        vec3 a = vec3(0.55, 0.55, 0.55);
+        vec3 b = vec3(0.45, 0.45, 0.45);
+        vec3 c = vec3(1.0, 1.0, 1.0);
+        vec3 d = vec3(0.00, 0.33, 0.67);
+        return a + b * cos(6.28318 * (c * t + d));
+      }
 
-        // Krótkie płynne przejście (0.25s na każdej 1.0s kroku) i 0.75s czystego obrazu danej soczewki
-        float t01 = smoothstep(0.75, 1.0, clampedP);
-        float t12 = smoothstep(1.75, 2.0, clampedP);
-        float t23 = smoothstep(2.75, 3.0, clampedP);
-        float t34 = smoothstep(3.75, 4.0, clampedP);
+      vec3 sampleByProgress(float p, vec2 uvR, vec2 uvG, vec2 uvB) {
+        float clampedP = clamp(p, 0.0, 4.0);
+        vec3 c0 = vec3(texture2D(u_tex0, uvR).r, texture2D(u_tex0, uvG).g, texture2D(u_tex0, uvB).b);
+        vec3 c1 = vec3(texture2D(u_tex1, uvR).r, texture2D(u_tex1, uvG).g, texture2D(u_tex1, uvB).b);
+        vec3 c2 = vec3(texture2D(u_tex2, uvR).r, texture2D(u_tex2, uvG).g, texture2D(u_tex2, uvB).b);
+        vec3 c3 = vec3(texture2D(u_tex3, uvR).r, texture2D(u_tex3, uvG).g, texture2D(u_tex3, uvB).b);
+        vec3 c4 = vec3(texture2D(u_tex4, uvR).r, texture2D(u_tex4, uvG).g, texture2D(u_tex4, uvB).b);
+
+        // Każda sekunda to 1 jednostka postępu: 0.72s trzymania obrazu + 0.28s płynnego przejścia
+        float t01 = smoothstep(0.72, 1.0, clampedP);
+        float t12 = smoothstep(1.72, 2.0, clampedP);
+        float t23 = smoothstep(2.72, 3.0, clampedP);
+        float t34 = smoothstep(3.72, 4.0, clampedP);
 
         vec3 col = mix(c0, c1, t01);
         col = mix(col, c2, t12);
@@ -327,14 +335,27 @@
 
         float reveal = clamp(max(mCenter * 1.6, introWave), 0.0, 1.0);
 
-        vec2 refractOffset = grad * 0.012;
-        vec2 activeUv = uv + refractOffset;
+        float rim = smoothstep(0.04, 0.28, reveal) * (1.0 - smoothstep(0.32, 0.68, reveal));
+        rim = pow(rim, 1.35);
 
-        // Tło bazowe pokazuje pierwszy obraz, a pod kursorem płynnie zmienia się 1.png -> 2.png -> 3.png -> 4.png -> 5.png co sekundę
+        vec2 refractOffset = grad * 0.014;
+        float rgbShift = rim * 0.0042;
+
+        vec2 uvR = uv + refractOffset + vec2(rgbShift, rgbShift * 0.3);
+        vec2 uvG = uv + refractOffset;
+        vec2 uvB = uv + refractOffset - vec2(rgbShift, -rgbShift * 0.3);
+
         vec3 baseImg = texture2D(u_tex0, uv).rgb;
-        vec3 activeImg = sampleByProgress(u_layerProgress, activeUv);
+        vec3 activeImg = sampleByProgress(u_layerProgress, uvR, uvG, uvB);
 
-        vec3 finalColor = mix(baseImg, activeImg, reveal);
+        vec3 blended = mix(baseImg, activeImg, reveal);
+
+        float prismPhase = v_uv.x * 2.4 + v_uv.y * 1.8 - u_time * 0.55 + reveal * 1.2;
+        vec3 prismCol = smoothPrism(prismPhase);
+
+        vec3 finalColor = mix(blended, prismCol, rim * 0.34);
+        finalColor += prismCol * (rim * rim) * 0.12;
+
         gl_FragColor = vec4(finalColor, 1.0);
       }
     `;
@@ -583,13 +604,13 @@
 
         safeUploadTexture(maskTexture, maskCanvas, true);
 
-        // Płynny cykl po 5 obrazach: co 1 sekundę przeskok o 1 krok (0 -> 1 -> 2 -> 3 -> 4 -> 0...)
-        const cycleDuration = 5.0; // 5 obrazów * 1 sekunda
-        const rawCycle = (elapsed % cycleDuration); // 0.0 .. 5.0
-        // Przez pierwsze 4 sekundy przechodzi 0.0 -> 4.0 (1 obraz na sekundę), a na 5. sekundzie wraca płynnie do 0.0
-        const layerProgress = rawCycle <= 4.0
-          ? rawCycle
-          : (1.0 - (rawCycle - 4.0)) * 4.0;
+        // Stałe tempo 1 sekunda na krok: 0 -> 1 -> 2 -> 3 -> 4 (5. obraz), potem płynny powrót do 0 w 1s
+        const stepPeriod = 1.0; // sekundy na jeden krok
+        const totalSteps = 5; // 5 obrazów (0..4) + 1s powrót do 0 = 6s pełnej pętli w stałym tempie
+        const cyclePos = (elapsed % totalSteps) / stepPeriod; // 0.0 .. 5.0
+        const layerProgress = cyclePos <= 4.0
+          ? cyclePos
+          : (5.0 - cyclePos) * 4.0;
 
         const firstSrc = layerSources[0];
         const imgW = firstSrc.naturalWidth || firstSrc.width || 2000;
