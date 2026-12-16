@@ -213,7 +213,6 @@
 
       const w = img.naturalWidth || 1000;
       const h = img.naturalHeight || 625;
-      // Rozmiar powiększony o 1/3 względem 0.36 / 0.38
       const targetMaxW = outWidth * 0.48;
       const targetMaxH = outHeight * 0.5067;
       const scale = Math.min(targetMaxW / w, targetMaxH / h);
@@ -228,7 +227,7 @@
 
     /**
      * ============================================================================
-     * SILNIK WEBGL — WIELOWARSTWOWE SPEKTRUM 5 SOCZEWEK + GŁADKA DYSPERSJA
+     * SILNIK WEBGL — PŁYNNA ZMIANA 5 ZDJĘĆ CO 1 SEKUNDĘ POD KURSOREM
      * ============================================================================
      */
     const VERTEX_SHADER_SRC = `
@@ -256,6 +255,7 @@
       uniform vec2 u_imageRes;
       uniform float u_time;
       uniform float u_waveSweep;
+      uniform float u_layerProgress; // 0.0 .. 4.0 (zmienia się co 1 sekundę)
 
       vec2 getCoverUV(vec2 uv, vec2 screenRes, vec2 imgRes) {
         float screenRatio = screenRes.x / screenRes.y;
@@ -286,27 +286,24 @@
         return sum / 16.0;
       }
 
-      vec3 smoothPrism(float t) {
-        vec3 a = vec3(0.55, 0.55, 0.55);
-        vec3 b = vec3(0.45, 0.45, 0.45);
-        vec3 c = vec3(1.0, 1.0, 1.0);
-        vec3 d = vec3(0.00, 0.33, 0.67);
-        return a + b * cos(6.28318 * (c * t + d));
-      }
+      vec3 sampleByProgress(float p, vec2 uv) {
+        float clampedP = clamp(p, 0.0, 4.0);
+        vec3 c0 = texture2D(u_tex0, uv).rgb;
+        vec3 c1 = texture2D(u_tex1, uv).rgb;
+        vec3 c2 = texture2D(u_tex2, uv).rgb;
+        vec3 c3 = texture2D(u_tex3, uv).rgb;
+        vec3 c4 = texture2D(u_tex4, uv).rgb;
 
-      vec3 sample5LensLayers(float t, vec2 uvR, vec2 uvG, vec2 uvB) {
-        float clampedT = clamp(t, 0.0, 4.0);
+        // Krótkie płynne przejście (0.25s na każdej 1.0s kroku) i 0.75s czystego obrazu danej soczewki
+        float t01 = smoothstep(0.75, 1.0, clampedP);
+        float t12 = smoothstep(1.75, 2.0, clampedP);
+        float t23 = smoothstep(2.75, 3.0, clampedP);
+        float t34 = smoothstep(3.75, 4.0, clampedP);
 
-        vec3 c0 = vec3(texture2D(u_tex0, uvR).r, texture2D(u_tex0, uvG).g, texture2D(u_tex0, uvB).b);
-        vec3 c1 = vec3(texture2D(u_tex1, uvR).r, texture2D(u_tex1, uvG).g, texture2D(u_tex1, uvB).b);
-        vec3 c2 = vec3(texture2D(u_tex2, uvR).r, texture2D(u_tex2, uvG).g, texture2D(u_tex2, uvB).b);
-        vec3 c3 = vec3(texture2D(u_tex3, uvR).r, texture2D(u_tex3, uvG).g, texture2D(u_tex3, uvB).b);
-        vec3 c4 = vec3(texture2D(u_tex4, uvR).r, texture2D(u_tex4, uvG).g, texture2D(u_tex4, uvB).b);
-
-        vec3 col = mix(c0, c1, smoothstep(0.0, 1.0, clampedT));
-        col = mix(col, c2, smoothstep(1.0, 2.0, clampedT));
-        col = mix(col, c3, smoothstep(2.0, 3.0, clampedT));
-        col = mix(col, c4, smoothstep(3.0, 4.0, clampedT));
+        vec3 col = mix(c0, c1, t01);
+        col = mix(col, c2, t12);
+        col = mix(col, c3, t23);
+        col = mix(col, c4, t34);
         return col;
       }
 
@@ -328,30 +325,16 @@
           introWave = exp(-pow(dist * 9.0, 2.0)) * 0.85;
         }
 
-        float energy = clamp(max(mCenter * 2.2, introWave), 0.0, 1.0);
+        float reveal = clamp(max(mCenter * 1.6, introWave), 0.0, 1.0);
 
-        float rim = smoothstep(0.04, 0.28, energy) * (1.0 - smoothstep(0.32, 0.68, energy));
-        rim = pow(rim, 1.35);
+        vec2 refractOffset = grad * 0.012;
+        vec2 activeUv = uv + refractOffset;
 
-        vec2 refractOffset = grad * 0.016;
-        float rgbShift = rim * 0.004;
+        // Tło bazowe pokazuje pierwszy obraz, a pod kursorem płynnie zmienia się 1.png -> 2.png -> 3.png -> 4.png -> 5.png co sekundę
+        vec3 baseImg = texture2D(u_tex0, uv).rgb;
+        vec3 activeImg = sampleByProgress(u_layerProgress, activeUv);
 
-        vec2 uvR = uv + refractOffset + vec2(rgbShift, rgbShift * 0.3);
-        vec2 uvG = uv + refractOffset;
-        vec2 uvB = uv + refractOffset - vec2(rgbShift, -rgbShift * 0.3);
-
-        // Szybsza fala i pełny zasięg aż do 5. warstwy (u_tex4) przy ruchu myszką
-        float spatialWave = sin(v_uv.x * 8.0 - u_time * 2.4 + v_uv.y * 4.0) * 0.5 + 0.5;
-        float layerSelector = clamp(energy * (3.3 + spatialWave * 1.4), 0.0, 4.0);
-
-        vec3 lensResult = sample5LensLayers(layerSelector, uvR, uvG, uvB);
-
-        float prismPhase = v_uv.x * 2.4 + v_uv.y * 1.8 - u_time * 0.55 + energy * 1.2;
-        vec3 prismCol = smoothPrism(prismPhase);
-
-        vec3 finalColor = mix(lensResult, prismCol, rim * 0.24);
-        finalColor += prismCol * (rim * rim) * 0.10;
-
+        vec3 finalColor = mix(baseImg, activeImg, reveal);
         gl_FragColor = vec4(finalColor, 1.0);
       }
     `;
@@ -492,6 +475,7 @@
       const uImgResLoc = gl.getUniformLocation(program, 'u_imageRes');
       const uTimeLoc = gl.getUniformLocation(program, 'u_time');
       const uWaveSweepLoc = gl.getUniformLocation(program, 'u_waveSweep');
+      const uLayerProgressLoc = gl.getUniformLocation(program, 'u_layerProgress');
 
       const waveState = { sweep: -1.0 };
 
@@ -599,6 +583,14 @@
 
         safeUploadTexture(maskTexture, maskCanvas, true);
 
+        // Płynny cykl po 5 obrazach: co 1 sekundę przeskok o 1 krok (0 -> 1 -> 2 -> 3 -> 4 -> 0...)
+        const cycleDuration = 5.0; // 5 obrazów * 1 sekunda
+        const rawCycle = (elapsed % cycleDuration); // 0.0 .. 5.0
+        // Przez pierwsze 4 sekundy przechodzi 0.0 -> 4.0 (1 obraz na sekundę), a na 5. sekundzie wraca płynnie do 0.0
+        const layerProgress = rawCycle <= 4.0
+          ? rawCycle
+          : (1.0 - (rawCycle - 4.0)) * 4.0;
+
         const firstSrc = layerSources[0];
         const imgW = firstSrc.naturalWidth || firstSrc.width || 2000;
         const imgH = firstSrc.naturalHeight || firstSrc.height || 1250;
@@ -614,6 +606,7 @@
         gl.uniform2f(uImgResLoc, imgW, imgH);
         gl.uniform1f(uTimeLoc, elapsed);
         gl.uniform1f(uWaveSweepLoc, waveState.sweep);
+        gl.uniform1f(uLayerProgressLoc, layerProgress);
 
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         requestAnimationFrame(render);
