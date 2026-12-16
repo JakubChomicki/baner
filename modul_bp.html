@@ -213,9 +213,9 @@
 
       const w = img.naturalWidth || 1000;
       const h = img.naturalHeight || 625;
-      // Zmniejszony rozmiar okularów — dopasowany do środkowej kolumny między nagłówkami
-      const targetMaxW = outWidth * 0.36;
-      const targetMaxH = outHeight * 0.38;
+      // Rozmiar powiększony o 1/3 względem 0.36 / 0.38
+      const targetMaxW = outWidth * 0.48;
+      const targetMaxH = outHeight * 0.5067;
       const scale = Math.min(targetMaxW / w, targetMaxH / h);
       const drawW = w * scale;
       const drawH = h * scale;
@@ -328,28 +328,28 @@
           introWave = exp(-pow(dist * 9.0, 2.0)) * 0.85;
         }
 
-        float energy = clamp(max(mCenter, introWave), 0.0, 1.0);
+        float energy = clamp(max(mCenter * 1.45, introWave), 0.0, 1.0);
 
         float rim = smoothstep(0.04, 0.28, energy) * (1.0 - smoothstep(0.32, 0.68, energy));
         rim = pow(rim, 1.35);
 
         vec2 refractOffset = grad * 0.016;
-        float rgbShift = rim * 0.0045;
+        float rgbShift = rim * 0.004;
 
         vec2 uvR = uv + refractOffset + vec2(rgbShift, rgbShift * 0.3);
         vec2 uvG = uv + refractOffset;
         vec2 uvB = uv + refractOffset - vec2(rgbShift, -rgbShift * 0.3);
 
-        float spatialWave = sin(v_uv.x * 5.2 - u_time * 0.9 + v_uv.y * 2.4) * 0.5 + 0.5;
-        float layerSelector = energy * (3.1 + spatialWave * 1.35);
+        float spatialWave = sin(v_uv.x * 6.5 - u_time * 1.1 + v_uv.y * 3.2) * 0.5 + 0.5;
+        float layerSelector = energy * (2.8 + spatialWave * 1.65);
 
         vec3 lensResult = sample5LensLayers(layerSelector, uvR, uvG, uvB);
 
         float prismPhase = v_uv.x * 2.4 + v_uv.y * 1.8 - u_time * 0.55 + energy * 1.2;
         vec3 prismCol = smoothPrism(prismPhase);
 
-        vec3 finalColor = mix(lensResult, prismCol, rim * 0.36);
-        finalColor += prismCol * (rim * rim) * 0.14;
+        vec3 finalColor = mix(lensResult, prismCol, rim * 0.24);
+        finalColor += prismCol * (rim * rim) * 0.10;
 
         gl_FragColor = vec4(finalColor, 1.0);
       }
