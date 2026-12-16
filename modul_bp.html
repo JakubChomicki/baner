@@ -213,13 +213,14 @@
 
       const w = img.naturalWidth || 1000;
       const h = img.naturalHeight || 625;
-      const targetMaxW = outWidth * 0.85;
-      const targetMaxH = outHeight * 0.85;
+      // Zmniejszony rozmiar okularów — dopasowany do środkowej kolumny między nagłówkami
+      const targetMaxW = outWidth * 0.36;
+      const targetMaxH = outHeight * 0.38;
       const scale = Math.min(targetMaxW / w, targetMaxH / h);
       const drawW = w * scale;
       const drawH = h * scale;
       const drawX = (outWidth - drawW) * 0.5;
-      const drawY = (outHeight - drawH) * 0.49;
+      const drawY = (outHeight - drawH) * 0.50;
 
       ctx.drawImage(img, drawX, drawY, drawW, drawH);
       return canvas;
