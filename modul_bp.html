@@ -341,7 +341,7 @@
         vec2 uvB = uv + refractOffset - vec2(rgbShift, -rgbShift * 0.3);
 
         float spatialWave = sin(v_uv.x * 5.2 - u_time * 0.9 + v_uv.y * 2.4) * 0.5 + 0.5;
-        float layerSelector = energy * (2.6 + spatialWave * 1.45);
+        float layerSelector = energy * (3.1 + spatialWave * 1.35);
 
         vec3 lensResult = sample5LensLayers(layerSelector, uvR, uvG, uvB);
 
