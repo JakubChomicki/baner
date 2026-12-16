@@ -328,7 +328,7 @@
           introWave = exp(-pow(dist * 9.0, 2.0)) * 0.85;
         }
 
-        float energy = clamp(max(mCenter * 1.45, introWave), 0.0, 1.0);
+        float energy = clamp(max(mCenter * 2.2, introWave), 0.0, 1.0);
 
         float rim = smoothstep(0.04, 0.28, energy) * (1.0 - smoothstep(0.32, 0.68, energy));
         rim = pow(rim, 1.35);
@@ -340,8 +340,9 @@
         vec2 uvG = uv + refractOffset;
         vec2 uvB = uv + refractOffset - vec2(rgbShift, -rgbShift * 0.3);
 
-        float spatialWave = sin(v_uv.x * 6.5 - u_time * 1.1 + v_uv.y * 3.2) * 0.5 + 0.5;
-        float layerSelector = energy * (2.8 + spatialWave * 1.65);
+        // Szybsza fala i pełny zasięg aż do 5. warstwy (u_tex4) przy ruchu myszką
+        float spatialWave = sin(v_uv.x * 8.0 - u_time * 2.4 + v_uv.y * 4.0) * 0.5 + 0.5;
+        float layerSelector = clamp(energy * (3.3 + spatialWave * 1.4), 0.0, 4.0);
 
         vec3 lensResult = sample5LensLayers(layerSelector, uvR, uvG, uvB);
 
